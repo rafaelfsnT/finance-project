@@ -165,6 +165,7 @@
         >
           Orçamentos
         </button>
+        <button type="button" id="tabBtn-quotes" onclick="switchTab('quotes')" class="px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg transition whitespace-nowrap">Cotações</button>
         <button 
           type="button"
           id="tabBtn-goals"
@@ -261,6 +262,8 @@
       </div>
 
       <!-- PAINEL DE ALERTAS INTELIGENTES -->
+      <div id="dashboardPlanningSummary" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+
       <div id="smartAlertsContainer" class="hidden glass-card p-4 rounded-2xl border-amber-500/40 bg-amber-500/10 space-y-2">
         <!-- Alertas gerados via JS -->
       </div>
@@ -455,6 +458,20 @@
 
     </section>
 
+    <!-- SEÇÃO: COTAÇÕES / PLANEJAMENTO (NÃO AFETA SALDOS) -->
+    <section id="section-quotes" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div><h2 class="font-bold text-xl text-slate-900 dark:text-white">Cotações & Planejamento</h2><p class="text-xs text-slate-500 dark:text-slate-400">Registre compras desejadas e estimativas sem movimentar bancos, cartões ou despesas.</p></div>
+        <button type="button" onclick="openQuoteModal()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-4 py-2 rounded-xl text-xs sm:text-sm">+ Nova Cotação</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="glass-card p-5 rounded-2xl"><p class="text-xs uppercase font-bold text-slate-500">Total estimado</p><div id="quotesTotal" class="text-2xl font-extrabold mt-2">R$ 0,00</div></div>
+        <div class="glass-card p-5 rounded-2xl"><p class="text-xs uppercase font-bold text-slate-500">Itens planejados</p><div id="quotesCount" class="text-2xl font-extrabold mt-2">0</div></div>
+        <div class="glass-card p-5 rounded-2xl"><p class="text-xs uppercase font-bold text-slate-500">Maior cotação</p><div id="quotesHighest" class="text-2xl font-extrabold mt-2">R$ 0,00</div></div>
+      </div>
+      <div id="quotesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+    </section>
+
     <!-- SEÇÃO 6: GESTÃO DE METAS (CRUD COMPLETO & SINCRONIZAÇÃO COM BANCOS) -->
     <section id="section-goals" class="hidden space-y-6">
 
@@ -594,13 +611,11 @@
         </div>
 
         <div id="transCategoryWrapper">
-          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Categoria</label>
-          <select 
-            id="transCategory" 
-            class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
-          >
-            <!-- Preenchido via JS -->
-          </select>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Categoria <span class="font-normal text-slate-400">(opcional)</span></label>
+          <div id="transCategoryOptions" class="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 max-h-36 overflow-y-auto">
+            <!-- Categorias preenchidas via JS; nenhuma seleção é permitida -->
+          </div>
+          <p class="text-[11px] text-slate-500 mt-1">Você pode deixar sem categoria ou selecionar várias para este lançamento.</p>
         </div>
 
         <div class="pt-2 flex justify-end space-x-3 border-t border-slate-200 dark:border-slate-800">
@@ -636,12 +651,9 @@
 
       <form id="budgetForm" onsubmit="saveBudget(event)" class="space-y-4">
         <div>
-          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Categoria</label>
-          <select 
-            id="budgetCategory" 
-            class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
-          >
-          </select>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Categorias incluídas (selecione uma ou várias)</label>
+          <div id="budgetCategories" class="max-h-44 overflow-y-auto grid grid-cols-2 gap-2 rounded-xl border border-slate-300 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3"></div>
+          <p class="text-[11px] text-slate-500 mt-1">O limite é único e compartilhado entre todas as categorias selecionadas. Ex.: R$ 1.200 para alimentação + transporte + lazer.</p>
         </div>
 
         <div>
@@ -662,6 +674,20 @@
         </div>
       </form>
 
+    </div>
+  </div>
+
+  <!-- MODAL: COTAÇÃO -->
+  <div id="quoteModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="glass-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3"><h3 id="quoteModalTitle" class="font-bold text-base">Nova Cotação</h3><button type="button" onclick="closeQuoteModal()" class="text-slate-400">✕</button></div>
+      <form id="quoteForm" onsubmit="saveQuote(event)" class="space-y-4">
+        <input type="hidden" id="quoteId">
+        <div><label class="block text-xs font-semibold mb-1">Descrição</label><input id="quoteDescription" required maxlength="100" placeholder="Ex.: RTX 5070, manutenção do carro, presentes" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2.5 text-sm"></div>
+        <div class="grid grid-cols-2 gap-3"><div><label class="block text-xs font-semibold mb-1">Valor estimado (R$)</label><input id="quoteAmount" type="number" min="0.01" step="0.01" required class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2.5 text-sm"></div><div><label class="block text-xs font-semibold mb-1">Categoria</label><select id="quoteCategory" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2.5 text-sm"><option>PC / Tecnologia</option><option>Carro</option><option>Casa / Melhorias</option><option>Presentes</option><option>Viagem</option><option>Outros</option></select></div></div>
+        <div><label class="block text-xs font-semibold mb-1">Observações (opcional)</label><textarea id="quoteNotes" rows="2" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2.5 text-sm" placeholder="Loja, link, prioridade, prazo..."></textarea></div>
+        <div class="flex justify-end gap-2 border-t border-slate-200 dark:border-slate-800 pt-3"><button type="button" onclick="closeQuoteModal()" class="px-4 py-2 rounded-xl text-xs bg-slate-200 dark:bg-slate-800">Cancelar</button><button type="submit" class="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white">Salvar cotação</button></div>
+      </form>
     </div>
   </div>
 
@@ -691,16 +717,10 @@
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Vincular a uma Conta Bancária (Opcional)</label>
-          <select 
-            id="goalLinkedBank" 
-            onchange="handleGoalBankLinkChange()"
-            class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
-          >
-            <option value="">Sem vínculo (controle manual)</option>
-          </select>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-2">Vincular contas bancárias (Opcional)</label>
+          <div id="goalLinkedBanks" class="max-h-40 overflow-y-auto space-y-2 rounded-xl border border-slate-300 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3"></div>
           <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-            Se vinculada (ex: Poupança), o progresso reflete o saldo dessa conta automaticamente!
+            O progresso soma os saldos das contas selecionadas. Cada conta pode ser vinculada a apenas uma meta para evitar duplicidade.
           </p>
         </div>
 
@@ -781,6 +801,11 @@
           />
         </div>
 
+        <div id="contribBankSelector" class="hidden">
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Conta da movimentação</label>
+          <select id="contribBankSelect" required class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"></select>
+        </div>
+
         <p id="contribBankNotice" class="text-[11px] text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 p-2.5 rounded-xl hidden">
           <!-- Aviso se a meta estiver vinculada a um banco -->
         </p>
@@ -817,6 +842,10 @@
             <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Teto de Gasto Mensal (R$)</label>
             <input type="number" step="0.01" id="cardSpendGoal" placeholder="Ex: 600,00" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500" />
           </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div><label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Dia de fechamento</label><input type="number" id="cardClosingDay" min="1" max="31" value="20" required class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2.5 text-sm"></div>
+          <div><label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Dia de vencimento</label><input type="number" id="cardDueDay" min="1" max="31" value="5" required class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2.5 text-sm"></div>
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Fatura Atual (R$)</label>
@@ -947,8 +976,8 @@
     ];
 
     const initialGoals = [
-      { id: '1', title: 'Meta Reserva 15k (Poupança)', target: 15000, current: 5000, category: 'Poupança', linkedBankId: '2' },
-      { id: '2', title: 'Upgrade Setup Dev', target: 8000, current: 2400, category: 'Tecnologia', linkedBankId: '' }
+      { id: '1', title: 'Meta Reserva 15k (Poupança)', target: 15000, current: 5000, category: 'Poupança', linkedBankIds: ['2'] },
+      { id: '2', title: 'Upgrade Setup Dev', target: 8000, current: 2400, category: 'Tecnologia', linkedBankIds: [] }
     ];
 
     let transactions = JSON.parse(localStorage.getItem('fin_transactions_v2')) || initialTransactions;
@@ -956,6 +985,9 @@
     let goals = JSON.parse(localStorage.getItem('fin_goals_v2')) || initialGoals;
     let cards = JSON.parse(localStorage.getItem('fin_cards_v2')) || initialCards;
     let banks = JSON.parse(localStorage.getItem('fin_banks_v2')) || initialBanks;
+    let quotes = JSON.parse(localStorage.getItem('fin_quotes_v1')) || [];
+    cards = cards.map(c => ({...c, closingDay: Number(c.closingDay) || 20, dueDay: Number(c.dueDay) || 5, paidInvoices: Array.isArray(c.paidInvoices) ? c.paidInvoices : []}));
+    budgets = budgets.map((b, i) => ({...b, id: b.id || `legacy-${i}`, categories: Array.isArray(b.categories) ? b.categories : [b.category].filter(Boolean)}));
     let activeTab = 'dashboard';
 
     function formatCurrency(value) {
@@ -1033,6 +1065,7 @@
       localStorage.setItem('fin_goals_v2', JSON.stringify(goals));
       localStorage.setItem('fin_cards_v2', JSON.stringify(cards));
       localStorage.setItem('fin_banks_v2', JSON.stringify(banks));
+      localStorage.setItem('fin_quotes_v1', JSON.stringify(quotes));
       renderApp();
     }
 
@@ -1046,21 +1079,31 @@
     };
 
     function populateCategoryDropdowns() {
-      const transCatSelect = document.getElementById('transCategory');
+      const transCatOptions = document.getElementById('transCategoryOptions');
       const filterCatSelect = document.getElementById('categoryFilter');
       const budgetCatSelect = document.getElementById('budgetCategory');
 
-      if (transCatSelect) transCatSelect.innerHTML = categoriesList.map(c => `<option value="${c}">${c}</option>`).join('');
+      if (transCatOptions) transCatOptions.innerHTML = categoriesList.map(c => `<label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300"><input type="checkbox" name="transCategoryOption" value="${c}" class="rounded border-slate-400 text-emerald-600 focus:ring-emerald-500"><span>${c}</span></label>`).join('');
       if (budgetCatSelect) budgetCatSelect.innerHTML = categoriesList.map(c => `<option value="${c}">${c}</option>`).join('');
       if (filterCatSelect) {
-        filterCatSelect.innerHTML = '<option value="todas">Todas as Categorias</option>' + 
+        filterCatSelect.innerHTML = '<option value="todas">Todas as Categorias</option><option value="__none">Sem categoria</option>' +
           categoriesList.map(c => `<option value="${c}">${c}</option>`).join('');
       }
     }
 
+    function getTransactionCategories(t) {
+      if (Array.isArray(t.categories)) return t.categories.filter(Boolean);
+      return [t.category].filter(Boolean); // compatibilidade com lançamentos antigos
+    }
+
+    function setTransactionCategories(selected = []) {
+      const values = new Set(selected);
+      document.querySelectorAll('input[name="transCategoryOption"]').forEach(input => { input.checked = values.has(input.value); });
+    }
+
     function switchTab(tabName) {
       activeTab = tabName;
-      const allTabs = ['dashboard', 'transactions', 'cards', 'banks', 'budgets', 'goals'];
+      const allTabs = ['dashboard', 'transactions', 'cards', 'banks', 'budgets', 'quotes', 'goals'];
       allTabs.forEach(t => {
         const btn = document.getElementById(`tabBtn-${t}`);
         const sec = document.getElementById(`section-${t}`);
@@ -1076,19 +1119,33 @@
       renderApp();
     }
 
+    // Metas podem usar várias contas. Compatibilidade com dados antigos (linkedBankId).
+    function getGoalBankIds(goal) {
+      if (Array.isArray(goal.linkedBankIds)) return goal.linkedBankIds.map(String);
+      return goal.linkedBankId ? [String(goal.linkedBankId)] : [];
+    }
+
+    function getGoalLinkedBanks(goal) {
+      const ids = getGoalBankIds(goal);
+      return ids.map(id => banks.find(bank => String(bank.id) === id)).filter(Boolean);
+    }
+
+    function calculateGoalBalance(goal) {
+      const linkedIds = getGoalBankIds(goal);
+      if (linkedIds.length) {
+        return getGoalLinkedBanks(goal).reduce((sum, bank) => sum + (Number(bank.balance) || 0), 0);
+      }
+      return Number(goal.current) || 0;
+    }
+
     function renderApp() {
       const monthFilterEl = document.getElementById('monthFilter');
       if (!monthFilterEl) return;
       const selectedMonth = monthFilterEl.value;
 
-      // Sincroniza automaticamente metas vinculadas a bancos
+      // Sincroniza o progresso das metas com a soma das contas vinculadas.
       goals.forEach(g => {
-        if (g.linkedBankId) {
-          const linkedBank = banks.find(b => b.id === g.linkedBankId);
-          if (linkedBank) {
-            g.current = linkedBank.balance;
-          }
-        }
+        if (getGoalBankIds(g).length) g.current = calculateGoalBalance(g);
       });
 
       const monthTransactions = transactions.filter(t => t.date.startsWith(selectedMonth));
@@ -1121,6 +1178,8 @@
       renderCards();
       renderBanks();
       renderGoals();
+      renderQuotes();
+      renderDashboardPlanning(monthTransactions);
 
       if (window.lucide) window.lucide.createIcons();
     }
@@ -1131,12 +1190,12 @@
 
       // Alertas de Orçamentos
       budgets.forEach(b => {
-        const spent = monthTransactions.filter(t => t.type === 'expense' && t.category === b.category)
-                                        .reduce((acc, t) => acc + t.amount, 0);
+        const cats = budgetCategories(b);
+        const spent = monthTransactions.filter(t => t.type === 'expense' && getTransactionCategories(t).some(c => cats.includes(c))).reduce((acc, t) => acc + t.amount, 0);
         if (spent > b.limit) {
-          alerts.push(`<div class="flex items-center text-xs font-semibold text-rose-600 dark:text-rose-400"><i data-lucide="alert-triangle" class="w-4 h-4 mr-2 shrink-0"></i> Orçamento de <strong>&nbsp;${b.category}&nbsp;</strong> estourado em ${formatCurrency(spent - b.limit)}!</div>`);
+          alerts.push(`<div class="flex items-center text-xs font-semibold text-rose-600 dark:text-rose-400"><i data-lucide="alert-triangle" class="w-4 h-4 mr-2 shrink-0"></i> Orçamento de <strong>&nbsp;${budgetCategories(b).join(' / ')}&nbsp;</strong> estourado em ${formatCurrency(spent - b.limit)}!</div>`);
         } else if (spent >= b.limit * 0.85) {
-          alerts.push(`<div class="flex items-center text-xs font-semibold text-amber-600 dark:text-amber-400"><i data-lucide="alert-circle" class="w-4 h-4 mr-2 shrink-0"></i> Orçamento de <strong>&nbsp;${b.category}&nbsp;</strong> atingiu ${(spent/b.limit*100).toFixed(0)}% do limite.</div>`);
+          alerts.push(`<div class="flex items-center text-xs font-semibold text-amber-600 dark:text-amber-400"><i data-lucide="alert-circle" class="w-4 h-4 mr-2 shrink-0"></i> Orçamento de <strong>&nbsp;${budgetCategories(b).join(' / ')}&nbsp;</strong> atingiu ${(spent/b.limit*100).toFixed(0)}% do limite.</div>`);
         }
       });
 
@@ -1171,6 +1230,8 @@
       }
 
       container.innerHTML = cards.map(c => {
+        const upcoming = cardUpcomingInvoices(c);
+        const upcomingTotal = upcoming.reduce((sum, item) => sum + item[1], 0);
         const refLimit = (c.spendGoal && c.spendGoal > 0) ? c.spendGoal : c.limit;
         const labelType = (c.spendGoal && c.spendGoal > 0) ? 'Meta de gasto mensal' : 'Limite total';
         const percent = Math.min(100, Math.round((c.used / refLimit) * 100));
@@ -1191,19 +1252,51 @@
               <span class="text-[10px] font-bold px-2 py-0.5 rounded-md border ${badgeClass}">${badgeText}</span>
             </div>
             <div class="flex justify-between text-xs">
-              <span class="text-slate-500 dark:text-slate-400">Fatura: <strong class="text-slate-900 dark:text-white">${formatCurrency(c.used)}</strong></span>
-              <span class="text-slate-500 dark:text-slate-400">${labelType}: <strong>${formatCurrency(refLimit)}</strong></span>
+              <span class="text-slate-500 dark:text-slate-400">Em aberto: <strong class="text-slate-900 dark:text-white">${formatCurrency(c.used)}</strong></span>
+              <span class="text-slate-500 dark:text-slate-400">Vencimento: <strong>dia ${c.dueDay || 5}</strong></span>
             </div>
             <div class="w-full h-2 bg-slate-200 dark:bg-slate-950 rounded-full overflow-hidden">
               <div class="h-full ${barColor} transition-all duration-300" style="width: ${percent}%"></div>
             </div>
             <div class="flex justify-between text-[11px] text-slate-500">
-              <span>${percent}% da meta de gasto</span>
-              <span>Limite banco: ${formatCurrency(c.limit)}</span>
+              <span>Vence dia ${c.dueDay || 5}</span>
+              <span>Limite: ${formatCurrency(c.limit)}</span>
             </div>
+            <div class="text-[10px] text-slate-500">Última fatura paga: ${c.paidInvoices?.length ? formatCurrency(c.paidInvoices[c.paidInvoices.length-1].amount) : 'Sem histórico'}</div>
+            <div class="text-[10px] text-indigo-600 dark:text-indigo-300">Próximas faturas estimadas: ${formatCurrency(upcomingTotal)}</div>
           </div>
         `;
       }).join('');
+    }
+
+    function localDateFromParts(year, monthIndex, day) {
+      const lastDay = new Date(year, monthIndex + 1, 0).getDate();
+      return new Date(year, monthIndex, Math.min(day, lastDay), 12, 0, 0);
+    }
+    function cardInvoiceDueDate(transaction, card) {
+      const [year, month, day] = String(transaction.date).split('-').map(Number);
+      const closeDay = Number(card.closingDay) || 20;
+      const dueMonthOffset = day <= closeDay ? 1 : 2;
+      return localDateFromParts(year, month - 1 + dueMonthOffset, Number(card.dueDay) || 5);
+    }
+    function cardUpcomingInvoices(card) {
+      const lastPaid = (card.paidInvoices || []).slice().sort((a,b)=>String(b.paidAt).localeCompare(String(a.paidAt)))[0];
+      const today = new Date(); today.setHours(0,0,0,0);
+      const grouped = {};
+      transactions.filter(t => t.type === 'expense' && t.targetType === 'card' && String(t.targetId) === String(card.id) && (!lastPaid || t.date > lastPaid.paidAt))
+        .forEach(t => {
+          const due = cardInvoiceDueDate(t, card);
+          if (due < today) return;
+          const key = `${due.getFullYear()}-${String(due.getMonth()+1).padStart(2,'0')}`;
+          grouped[key] = (grouped[key] || 0) + Number(t.amount || 0);
+        });
+      return Object.entries(grouped).sort((a,b)=>a[0].localeCompare(b[0]));
+    }
+    function nextCardDueDate(card) {
+      const now = new Date();
+      let due = localDateFromParts(now.getFullYear(), now.getMonth(), Number(card.dueDay)||5);
+      if (due < new Date(now.getFullYear(), now.getMonth(), now.getDate())) due = localDateFromParts(now.getFullYear(), now.getMonth()+1, Number(card.dueDay)||5);
+      return due.toLocaleDateString('pt-BR');
     }
 
     // RENDERIZAÇÃO DE CARTÕES DE CRÉDITO (ABA CARTÕES)
@@ -1239,10 +1332,15 @@
               </div>
 
               <div class="flex justify-between items-baseline mt-4 mb-1">
-                <span class="text-xs text-slate-500 dark:text-slate-400">Fatura Atual:</span>
+                <span class="text-xs text-slate-500 dark:text-slate-400">Fatura em aberto:</span>
                 <span class="text-xl font-extrabold text-rose-600 dark:text-rose-400">${formatCurrency(c.used)}</span>
               </div>
 
+              <div class="text-[11px] text-slate-500 mt-1">Fecha dia ${c.closingDay || 20} • Vence dia ${c.dueDay || 5}</div>
+              <div class="text-[11px] text-slate-500 mt-1">Última fatura paga: ${c.paidInvoices?.length ? formatCurrency(c.paidInvoices[c.paidInvoices.length-1].amount)+' em '+new Date(c.paidInvoices[c.paidInvoices.length-1].paidAt+'T12:00:00').toLocaleDateString('pt-BR') : 'Nenhuma registrada'}</div>
+              ${c.paidInvoices?.length ? `<div class="mt-2 rounded-lg bg-emerald-500/5 border border-emerald-500/10 p-2"><p class="text-[10px] font-bold text-emerald-600 dark:text-emerald-300 mb-1">Histórico de faturas pagas</p>${c.paidInvoices.slice(-3).reverse().map(inv=>`<div class="flex justify-between text-[11px] text-slate-500"><span>${new Date(inv.paidAt+'T12:00:00').toLocaleDateString('pt-BR')}</span><strong>${formatCurrency(inv.amount)}</strong></div>`).join('')}</div>` : ''}
+              <div class="text-[11px] text-slate-500 mt-1">Próximo vencimento estimado: ${nextCardDueDate(c)}</div>
+              ${cardUpcomingInvoices(c).length ? `<div class="mt-2 rounded-lg bg-indigo-500/5 border border-indigo-500/10 p-2"><p class="text-[10px] font-bold text-indigo-600 dark:text-indigo-300 mb-1">Próximas faturas (estimativa)</p>${cardUpcomingInvoices(c).slice(0,3).map(([month,value])=>`<div class="flex justify-between text-[11px]"><span>${month.split('-').reverse().join('/')}</span><strong>${formatCurrency(value)}</strong></div>`).join('')}</div>` : ''}
               <!-- Barra de Limite Total do Cartão -->
               <div class="space-y-1 mt-3">
                 <div class="flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
@@ -1344,6 +1442,8 @@
         document.getElementById('cardLimit').value = item.limit;
         document.getElementById('cardSpendGoal').value = item.spendGoal || '';
         document.getElementById('cardUsed').value = item.used;
+        document.getElementById('cardClosingDay').value = item.closingDay || 20;
+        document.getElementById('cardDueDay').value = item.dueDay || 5;
         title.innerText = "Editar Cartão";
       } else {
         document.getElementById('cardForm').reset();
@@ -1362,11 +1462,14 @@
       const limit = parseFloat(document.getElementById('cardLimit').value);
       const spendGoal = parseFloat(document.getElementById('cardSpendGoal').value || 0);
       const used = parseFloat(document.getElementById('cardUsed').value || 0);
+      const closingDay = Math.min(31, Math.max(1, parseInt(document.getElementById('cardClosingDay').value || 20)));
+      const dueDay = Math.min(31, Math.max(1, parseInt(document.getElementById('cardDueDay').value || 5)));
+      const existing = cards.find(c => c.id === id);
 
       if (id) {
-        cards = cards.map(c => c.id === id ? { id, name, limit, spendGoal, used } : c);
+        cards = cards.map(c => c.id === id ? { ...c, id, name, limit, spendGoal, used, closingDay, dueDay, paidInvoices: c.paidInvoices || [] } : c);
       } else {
-        cards.push({ id: Date.now().toString(), name, limit, spendGoal, used });
+        cards.push({ id: Date.now().toString(), name, limit, spendGoal, used, closingDay, dueDay, paidInvoices: [] });
       }
       closeCardModal();
       saveState();
@@ -1417,14 +1520,17 @@
 
       bank.balance -= card.used;
       const amountPaid = card.used;
+      card.paidInvoices = Array.isArray(card.paidInvoices) ? card.paidInvoices : [];
+      card.paidInvoices.push({amount: amountPaid, paidAt: new Date().toISOString().slice(0,10), bankId: bank.id, bankName: bank.name});
       card.used = 0;
 
       transactions.unshift({
         id: Date.now().toString(),
         description: `Pagamento Fatura ${card.name}`,
+        cardId: card.id,
         amount: amountPaid,
-        type: 'expense',
-        category: 'Outros',
+        type: 'card_payment',
+        category: '',
         date: new Date().toISOString().split('T')[0],
         targetType: 'bank',
         targetId: bank.id,
@@ -1476,6 +1582,18 @@
     function deleteBank(id) {
       openConfirmModal("Excluir Conta", "Deseja realmente excluir esta conta bancária?", () => {
         banks = banks.filter(b => b.id !== id);
+        goals.forEach(g => {
+          const remaining = getGoalBankIds(g).filter(bankId => bankId !== String(id));
+          if (remaining.length) {
+            g.linkedBankIds = remaining;
+            delete g.linkedBankId;
+            g.current = calculateGoalBalance(g);
+          } else if (getGoalBankIds(g).length) {
+            g.linkedBankIds = [];
+            delete g.linkedBankId;
+            g.current = Number(g.current) || 0;
+          }
+        });
         saveState();
         showToast("Conta removida.");
       });
@@ -1534,16 +1652,16 @@
       }
 
       container.innerHTML = budgets.map(b => {
-        const spent = monthTransactions.filter(t => t.type === 'expense' && t.category === b.category)
-                                        .reduce((acc, t) => acc + t.amount, 0);
-        const percent = Math.min(100, Math.round((spent / b.limit) * 100));
+        const cats = budgetCategories(b);
+        const spent = monthTransactions.filter(t => t.type === 'expense' && getTransactionCategories(t).some(c => cats.includes(c))).reduce((acc, t) => acc + t.amount, 0);
+        const percent = b.limit > 0 ? Math.min(100, Math.round((spent / b.limit) * 100)) : 0;
         const isOver = spent > b.limit;
         const color = isOver ? 'bg-rose-500' : percent >= 80 ? 'bg-amber-500' : 'bg-emerald-500';
 
         return `
           <div class="space-y-1 border-b border-slate-200 dark:border-slate-800/50 pb-2.5 last:border-0">
             <div class="flex justify-between text-xs">
-              <span class="font-medium text-slate-700 dark:text-slate-300">${b.category}</span>
+              <span class="font-medium text-slate-700 dark:text-slate-300">${budgetCategories(b).join(' / ')}</span>
               <span class="font-bold text-slate-900 dark:text-slate-200">${formatCurrency(spent)} / <span class="text-slate-500">${formatCurrency(b.limit)}</span></span>
             </div>
             <div class="w-full h-2 bg-slate-200 dark:bg-slate-950 rounded-full overflow-hidden">
@@ -1584,7 +1702,7 @@
 
       let filtered = transactions.filter(t => t.date.startsWith(selectedMonth));
       if (selectedCat !== 'todas') {
-        filtered = filtered.filter(t => t.category === selectedCat);
+        filtered = filtered.filter(t => selectedCat === '__none' ? getTransactionCategories(t).length === 0 : getTransactionCategories(t).includes(selectedCat));
       }
 
       if (filtered.length === 0) {
@@ -1594,7 +1712,7 @@
 
       tbody.innerHTML = filtered.map(t => {
         const isPositive = t.type === 'income' || t.type === 'bank_deposit';
-        const typeLabel = t.type === 'income' ? 'Entrada' : t.type === 'bank_deposit' ? 'Depósito Banco' : 'Saída';
+        const typeLabel = t.type === 'income' ? 'Entrada' : t.type === 'bank_deposit' ? 'Depósito Banco' : t.type === 'card_payment' ? 'Pagamento de fatura' : 'Saída';
         const badgeStyle = isPositive 
           ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20' 
           : 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20';
@@ -1608,13 +1726,12 @@
             <td class="px-4 py-3.5 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">${t.date}</td>
             <td class="px-4 py-3.5 font-semibold text-slate-900 dark:text-slate-100">${t.description}</td>
             <td class="px-4 py-3.5 whitespace-nowrap">${targetBadge}</td>
-            <td class="px-4 py-3.5"><span class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${t.category}</span></td>
+            <td class="px-4 py-3.5"><div class="flex flex-wrap gap-1">${getTransactionCategories(t).length ? getTransactionCategories(t).map(c => `<span class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${c}</span>`).join('') : '<span class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500">Sem categoria</span>'}</div></td>
             <td class="px-4 py-3.5"><span class="px-2.5 py-1 rounded-lg text-[11px] font-bold border ${badgeStyle}">${typeLabel}</span></td>
             <td class="px-4 py-3.5 text-right font-extrabold whitespace-nowrap ${isPositive ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-slate-100'}">${isPositive ? '+' : '-'} ${formatCurrency(t.amount)}</td>
             <td class="px-4 py-3.5 text-center">
               <div class="flex items-center justify-center space-x-2">
-                <button type="button" onclick="openTransactionModal('${t.id}')" class="p-1 text-slate-400 hover:text-emerald-500 transition" title="Editar"><i data-lucide="edit-3" class="w-4 h-4"></i></button>
-                <button type="button" onclick="deleteTransaction('${t.id}')" class="p-1 text-slate-400 hover:text-rose-500 transition" title="Excluir"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                ${t.type === 'card_payment' ? '<span class="text-[10px] text-slate-400">Registro automático</span>' : `<button type="button" onclick="openTransactionModal('${t.id}')" class="p-1 text-slate-400 hover:text-emerald-500 transition" title="Editar"><i data-lucide="edit-3" class="w-4 h-4"></i></button><button type="button" onclick="deleteTransaction('${t.id}')" class="p-1 text-slate-400 hover:text-rose-500 transition" title="Excluir"><i data-lucide="trash-2" class="w-4 h-4"></i></button>`}
               </div>
             </td>
           </tr>
@@ -1622,41 +1739,18 @@
       }).join('');
     }
 
+    function budgetCategories(b) { return Array.isArray(b.categories) ? b.categories : [b.category].filter(Boolean); }
+
     function renderBudgets(monthTransactions) {
       const grid = document.getElementById('budgetsGrid');
-      if (budgets.length === 0) {
-        grid.innerHTML = `<p class="col-span-full text-center text-slate-500 py-8 text-xs">Nenhum orçamento configurado.</p>`;
-        return;
-      }
-
+      if (!budgets.length) { grid.innerHTML = `<p class="col-span-full text-center text-slate-500 py-8 text-xs">Nenhum orçamento configurado.</p>`; return; }
       grid.innerHTML = budgets.map(b => {
-        const spent = monthTransactions.filter(t => t.type === 'expense' && t.category === b.category)
-                                        .reduce((acc, t) => acc + t.amount, 0);
-        const percent = Math.min(100, Math.round((spent / b.limit) * 100));
-        const isOver = spent > b.limit;
-        const color = isOver ? 'bg-rose-500' : percent >= 80 ? 'bg-amber-500' : 'bg-emerald-500';
-
-        return `
-          <div class="glass-card p-5 rounded-2xl space-y-4 flex flex-col justify-between">
-            <div>
-              <div class="flex justify-between items-start mb-2">
-                <h3 class="font-bold text-slate-900 dark:text-white text-base">${b.category}</h3>
-                <div class="flex space-x-1">
-                  <button type="button" onclick="openBudgetModal('${b.category}')" class="p-1 text-slate-400 hover:text-emerald-500"><i data-lucide="edit-3" class="w-4 h-4"></i></button>
-                  <button type="button" onclick="deleteBudget('${b.category}')" class="p-1 text-slate-400 hover:text-rose-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
-                </div>
-              </div>
-              <div class="flex justify-between items-baseline mt-4 mb-2">
-                <span class="text-xl font-extrabold text-slate-900 dark:text-white">${formatCurrency(spent)}</span>
-                <span class="text-xs text-slate-500 dark:text-slate-400">Limite: ${formatCurrency(b.limit)}</span>
-              </div>
-              <div class="w-full h-3 bg-slate-200 dark:bg-slate-950 rounded-full overflow-hidden mb-2">
-                <div class="h-full ${color} transition-all duration-300" style="width: ${percent}%"></div>
-              </div>
-              <span class="text-[11px] ${isOver ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-slate-500 dark:text-slate-400'}">${isOver ? `Excedido em ${formatCurrency(spent - b.limit)}` : `${percent}% utilizado`}</span>
-            </div>
-          </div>
-        `;
+        const cats = budgetCategories(b);
+        const spent = monthTransactions.filter(t => t.type === 'expense' && getTransactionCategories(t).some(c => cats.includes(c))).reduce((sum,t)=>sum+Number(t.amount||0),0);
+        const limit = Number(b.limit)||0, percent = limit > 0 ? Math.min(100, Math.round(spent/limit*100)) : 0;
+        const over = spent > limit, color = over ? 'bg-rose-500' : percent >= 80 ? 'bg-amber-500' : 'bg-emerald-500';
+        const label = cats.length ? cats.join(' • ') : 'Sem categoria selecionada';
+        return `<div class="glass-card p-5 rounded-2xl space-y-4"><div class="flex justify-between items-start gap-2"><div><h3 class="font-bold text-slate-900 dark:text-white">Orçamento compartilhado</h3><p class="text-[11px] text-slate-500 mt-1">${label}</p></div><div class="flex gap-1"><button onclick="openBudgetModal('${b.id}')" class="p-1 text-slate-400 hover:text-emerald-500" title="Editar"><i data-lucide="edit-3" class="w-4 h-4"></i></button><button onclick="deleteBudget('${b.id}')" class="p-1 text-slate-400 hover:text-rose-500" title="Excluir"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div></div><div class="flex justify-between items-baseline"><span class="text-xl font-extrabold">${formatCurrency(spent)}</span><span class="text-xs text-slate-500">Limite: ${formatCurrency(limit)}</span></div><div class="w-full h-3 bg-slate-200 dark:bg-slate-950 rounded-full overflow-hidden"><div class="h-full ${color}" style="width:${percent}%"></div></div><div class="flex justify-between text-[11px] ${over?'text-rose-500':'text-slate-500'}"><span>${percent}% utilizado</span><span>${over?'Excedido em '+formatCurrency(spent-limit):'Restam '+formatCurrency(limit-spent)}</span></div></div>`;
       }).join('');
     }
 
@@ -1668,8 +1762,11 @@
       }
 
       grid.innerHTML = goals.map(g => {
-        const percent = Math.min(100, Math.round((g.current / g.target) * 100));
-        const linkedBank = g.linkedBankId ? banks.find(b => b.id === g.linkedBankId) : null;
+        g.current = calculateGoalBalance(g);
+        const target = Number(g.target) || 0;
+        const percent = target > 0 ? Math.min(100, Math.round((g.current / target) * 100)) : 0;
+        const linkedBanks = getGoalLinkedBanks(g);
+        const linkedBankTags = linkedBanks.map(bank => `<span class="text-[10px] font-bold px-2 py-0.5 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20 rounded-md">${bank.name}</span>`).join('');
 
         return `
           <div class="glass-card p-5 rounded-2xl space-y-4 flex flex-col justify-between">
@@ -1683,32 +1780,24 @@
               </div>
               <div class="flex flex-wrap gap-1.5 items-center">
                 <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-md">${g.category || 'Geral'}</span>
-                ${linkedBank ? `<span class="text-[10px] font-bold px-2 py-0.5 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20 rounded-md flex items-center gap-1"><i data-lucide="link" class="w-2.5 h-2.5"></i> ${linkedBank.name}</span>` : ''}
+                ${linkedBankTags}
               </div>
-              
               <div class="flex justify-between items-baseline mt-4 mb-2">
                 <span class="text-xl font-extrabold text-slate-900 dark:text-white">${formatCurrency(g.current)}</span>
-                <span class="text-xs text-slate-500 dark:text-slate-400">Alvo: ${formatCurrency(g.target)}</span>
+                <span class="text-xs text-slate-500 dark:text-slate-400">Alvo: ${formatCurrency(target)}</span>
               </div>
               <div class="w-full h-3 bg-slate-200 dark:bg-slate-950 rounded-full overflow-hidden mb-2">
                 <div class="h-full bg-emerald-500 transition-all duration-300" style="width: ${percent}%"></div>
               </div>
               <div class="flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
                 <span>${percent}% concluído</span>
-                <span>Faltam ${formatCurrency(Math.max(0, g.target - g.current))}</span>
+                <span>Faltam ${formatCurrency(Math.max(0, target - g.current))}</span>
               </div>
             </div>
-
-            <button 
-              type="button"
-              onclick="openContributionModal('${g.id}')"
-              class="w-full mt-4 py-2.5 bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5"
-            >
-              <i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i>
-              <span>Adicionar / Retirar Valor</span>
+            <button type="button" onclick="openContributionModal('${g.id}')" class="w-full mt-4 py-2.5 bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5">
+              <i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i><span>Adicionar / Retirar Valor</span>
             </button>
-          </div>
-        `;
+          </div>`;
       }).join('');
     }
 
@@ -1756,13 +1845,14 @@
         if (item.targetType && item.targetId) {
           document.getElementById('transTargetSelect').value = `${item.targetType}:${item.targetId}`;
         }
-        document.getElementById('transCategory').value = item.category;
+        setTransactionCategories(getTransactionCategories(item));
         document.getElementById('transDate').value = item.date;
         title.innerText = "Editar Lançamento";
       } else {
         document.getElementById('transForm').reset();
         document.getElementById('transId').value = "";
         document.getElementById('transType').value = "expense";
+        setTransactionCategories([]);
         document.getElementById('transDate').value = new Date().toISOString().split('T')[0];
         handleTransTypeChange();
         title.innerText = "Novo Lançamento";
@@ -1790,7 +1880,10 @@
 
     function revertTransactionEffect(t) {
       if (!t || !t.targetType || !t.targetId) return;
-      if (t.targetType === 'card' && t.type === 'expense') {
+      if (t.type === 'card_payment') {
+        const bank = banks.find(b => b.id === t.targetId); if (bank) bank.balance += Number(t.amount) || 0;
+        const paidCard = cards.find(c => c.id === t.cardId); if (paidCard) paidCard.used = (Number(paidCard.used) || 0) + (Number(t.amount) || 0);
+      } else if (t.targetType === 'card' && t.type === 'expense') {
         const card = cards.find(c => c.id === t.targetId);
         if (card) card.used = Math.max(0, card.used - t.amount);
       } else if (t.targetType === 'bank') {
@@ -1804,7 +1897,10 @@
 
     function applyTransactionEffect(t) {
       if (!t || !t.targetType || !t.targetId) return;
-      if (t.targetType === 'card' && t.type === 'expense') {
+      if (t.type === 'card_payment') {
+        const bank = banks.find(b => b.id === t.targetId); if (bank) bank.balance -= Number(t.amount) || 0;
+        const paidCard = cards.find(c => c.id === t.cardId); if (paidCard) paidCard.used = Math.max(0, (Number(paidCard.used) || 0) - (Number(t.amount) || 0));
+      } else if (t.targetType === 'card' && t.type === 'expense') {
         const card = cards.find(c => c.id === t.targetId);
         if (card) card.used += t.amount;
       } else if (t.targetType === 'bank') {
@@ -1822,7 +1918,8 @@
       const description = document.getElementById('transDesc').value;
       const amount = parseFloat(document.getElementById('transAmount').value);
       const type = document.getElementById('transType').value;
-      const category = document.getElementById('transCategory').value;
+      const categories = Array.from(document.querySelectorAll('input[name="transCategoryOption"]:checked')).map(input => input.value);
+      const category = categories[0] || ''; // campo legado para compatibilidade
       const date = document.getElementById('transDate').value;
       
       const targetVal = document.getElementById('transTargetSelect').value;
@@ -1844,11 +1941,11 @@
       if (id) {
         const oldTrans = transactions.find(t => t.id === id);
         if (oldTrans) revertTransactionEffect(oldTrans);
-        const updatedTrans = { id, description, amount, type, category, date, targetType, targetId, targetName };
+        const updatedTrans = { id, description, amount, type, category, categories, date, targetType, targetId, targetName };
         applyTransactionEffect(updatedTrans);
         transactions = transactions.map(t => t.id === id ? updatedTrans : t);
       } else {
-        const newTrans = { id: Date.now().toString(), description, amount, type, category, date, targetType, targetId, targetName };
+        const newTrans = { id: Date.now().toString(), description, amount, type, category, categories, date, targetType, targetId, targetName };
         applyTransactionEffect(newTrans);
         transactions.unshift(newTrans);
       }
@@ -1868,67 +1965,79 @@
       });
     }
 
-    function openBudgetModal(category = null) {
-      const modal = document.getElementById('budgetModal');
-      const catSelect = document.getElementById('budgetCategory');
-      const limitInput = document.getElementById('budgetLimit');
-
-      if (category) {
-        const item = budgets.find(b => b.category === category);
-        catSelect.value = category;
-        limitInput.value = item ? item.limit : '';
-      } else {
-        document.getElementById('budgetForm').reset();
-      }
-      modal.classList.remove('hidden');
+    function openBudgetModal(id = null) {
+      const form = document.getElementById('budgetForm'); form.reset();
+      const item = id ? budgets.find(b => b.id === id) : null;
+      document.getElementById('budgetModalTitle').innerText = item ? 'Editar Orçamento' : 'Novo Orçamento Compartilhado';
+      document.getElementById('budgetLimit').value = item ? item.limit : '';
+      const selected = new Set(item ? budgetCategories(item) : []);
+      document.getElementById('budgetCategories').innerHTML = categoriesList.map(c => `<label class="flex items-center gap-2 text-xs"><input type="checkbox" name="budgetCategoryOption" value="${c}" ${selected.has(c)?'checked':''} class="rounded border-slate-400 text-emerald-600"><span>${c}</span></label>`).join('');
+      document.getElementById('budgetModal').dataset.editId = item ? item.id : '';
+      document.getElementById('budgetModal').classList.remove('hidden');
     }
 
     function closeBudgetModal() { document.getElementById('budgetModal').classList.add('hidden'); }
 
     function saveBudget(e) {
       e.preventDefault();
-      const category = document.getElementById('budgetCategory').value;
+      const id = document.getElementById('budgetModal').dataset.editId || Date.now().toString();
+      const selected = [...document.querySelectorAll('input[name="budgetCategoryOption"]:checked')].map(x=>x.value);
       const limit = parseFloat(document.getElementById('budgetLimit').value);
-
-      const existingIndex = budgets.findIndex(b => b.category === category);
-      if (existingIndex >= 0) {
-        budgets[existingIndex].limit = limit;
-      } else {
-        budgets.push({ category, limit });
-      }
-
-      closeBudgetModal();
-      saveState();
-      showToast("Orçamento salvo!");
+      if (!selected.length) { showToast('Selecione pelo menos uma categoria para o orçamento.', 'error'); return; }
+      const duplicate = budgets.find(b => b.id !== id && budgetCategories(b).some(c => selected.includes(c)));
+      if (duplicate) { showToast('Uma categoria selecionada já faz parte de outro orçamento. Edite o orçamento existente para compartilhar o limite.', 'error'); return; }
+      const item = {id, categories:selected, category:selected[0], limit};
+      const index = budgets.findIndex(b=>b.id===id);
+      if(index>=0) budgets[index]=item; else budgets.push(item);
+      closeBudgetModal(); saveState(); showToast('Orçamento compartilhado salvo!');
     }
 
-    function deleteBudget(category) {
-      openConfirmModal("Remover Orçamento", `Remover o limite de orçamento para ${category}?`, () => {
-        budgets = budgets.filter(b => b.category !== category);
-        saveState();
-        showToast("Orçamento removido.");
+    function deleteBudget(id) {
+      openConfirmModal('Remover Orçamento', 'Remover este orçamento compartilhado?', () => {
+        budgets = budgets.filter(b => b.id !== id); saveState(); showToast('Orçamento removido.');
       });
     }
 
-    // CRUD METAS
-    function populateGoalBankSelect(selectedBankId = '') {
-      const select = document.getElementById('goalLinkedBank');
-      select.innerHTML = `<option value="">Sem vínculo (controle manual)</option>` + 
-        banks.map(b => `<option value="${b.id}">🏦 ${b.name} (Saldo atual: ${formatCurrency(b.balance)})</option>`).join('');
-      select.value = selectedBankId || '';
+    // CRUD METAS - seleção de múltiplas contas bancárias
+    function populateGoalBankSelect(selectedBankIds = []) {
+      const container = document.getElementById('goalLinkedBanks');
+      const selected = new Set(selectedBankIds.map(String));
+      const usedByOtherGoals = new Set(
+        goals.filter(g => g.id !== document.getElementById('goalId').value)
+          .flatMap(g => getGoalBankIds(g))
+      );
+
+      if (!banks.length) {
+        container.innerHTML = '<p class="text-xs text-slate-500">Nenhuma conta cadastrada.</p>';
+        return;
+      }
+
+      container.innerHTML = banks.map(bank => {
+        const bankId = String(bank.id);
+        const isSelected = selected.has(bankId);
+        const unavailable = usedByOtherGoals.has(bankId) && !isSelected;
+        return `<label class="flex items-center gap-2 text-xs ${unavailable ? 'opacity-50' : ''}">
+          <input type="checkbox" name="goalLinkedBankOption" value="${bankId}" onchange="handleGoalBankLinkChange()" ${isSelected ? 'checked' : ''} ${unavailable ? 'disabled' : ''} class="rounded border-slate-400 text-emerald-600 focus:ring-emerald-500">
+          <span class="text-slate-800 dark:text-slate-200">${bank.name}</span>
+          <span class="ml-auto text-slate-500">${formatCurrency(bank.balance)}</span>
+          ${unavailable ? '<span class="text-[10px] text-amber-600">Vinculada a outra meta</span>' : ''}
+        </label>`;
+      }).join('');
       handleGoalBankLinkChange();
     }
 
     function handleGoalBankLinkChange() {
-      const bankId = document.getElementById('goalLinkedBank').value;
+      const selected = [...document.querySelectorAll('input[name="goalLinkedBankOption"]:checked')];
       const currentInput = document.getElementById('goalCurrent');
-      if (bankId) {
-        const bank = banks.find(b => b.id === bankId);
-        if (bank) {
-          currentInput.value = bank.balance;
-          currentInput.readOnly = true;
-          currentInput.classList.add('opacity-70', 'cursor-not-allowed');
-        }
+      const linked = selected.length > 0;
+      if (linked) {
+        const total = selected.reduce((sum, input) => {
+          const bank = banks.find(b => String(b.id) === input.value);
+          return sum + (Number(bank?.balance) || 0);
+        }, 0);
+        currentInput.value = total.toFixed(2);
+        currentInput.readOnly = true;
+        currentInput.classList.add('opacity-70', 'cursor-not-allowed');
       } else {
         currentInput.readOnly = false;
         currentInput.classList.remove('opacity-70', 'cursor-not-allowed');
@@ -1938,22 +2047,21 @@
     function openGoalModal(id = null) {
       const modal = document.getElementById('goalModal');
       const title = document.getElementById('goalModalTitle');
-
       if (id) {
         const item = goals.find(g => g.id === id);
         if (!item) return;
         document.getElementById('goalId').value = item.id;
         document.getElementById('goalTitle').value = item.title;
         document.getElementById('goalTarget').value = item.target;
-        document.getElementById('goalCurrent').value = item.current;
+        document.getElementById('goalCurrent').value = calculateGoalBalance(item);
         document.getElementById('goalCategory').value = item.category || '';
-        populateGoalBankSelect(item.linkedBankId || '');
-        title.innerText = "Editar Meta";
+        populateGoalBankSelect(getGoalBankIds(item));
+        title.innerText = 'Editar Meta';
       } else {
         document.getElementById('goalForm').reset();
-        document.getElementById('goalId').value = "";
-        populateGoalBankSelect('');
-        title.innerText = "Nova Meta";
+        document.getElementById('goalId').value = '';
+        populateGoalBankSelect([]);
+        title.innerText = 'Nova Meta';
       }
       modal.classList.remove('hidden');
     }
@@ -1963,26 +2071,28 @@
     function saveGoal(e) {
       e.preventDefault();
       const id = document.getElementById('goalId').value;
-      const title = document.getElementById('goalTitle').value;
+      const title = document.getElementById('goalTitle').value.trim();
       const target = parseFloat(document.getElementById('goalTarget').value);
-      const linkedBankId = document.getElementById('goalLinkedBank').value;
-      let current = parseFloat(document.getElementById('goalCurrent').value || 0);
-      const category = document.getElementById('goalCategory').value;
+      const linkedBankIds = [...document.querySelectorAll('input[name="goalLinkedBankOption"]:checked')].map(input => input.value);
+      const category = document.getElementById('goalCategory').value.trim();
+      const current = linkedBankIds.length
+        ? linkedBankIds.reduce((sum, bankId) => sum + (Number(banks.find(b => String(b.id) === bankId)?.balance) || 0), 0)
+        : Math.max(0, parseFloat(document.getElementById('goalCurrent').value) || 0);
 
-      if (linkedBankId) {
-        const bank = banks.find(b => b.id === linkedBankId);
-        if (bank) current = bank.balance;
+      // Uma conta não pode compor duas metas simultaneamente: evita somar o mesmo saldo duas vezes.
+      const conflict = goals.find(g => g.id !== id && getGoalBankIds(g).some(bankId => linkedBankIds.includes(bankId)));
+      if (conflict) {
+        showToast('Uma ou mais contas selecionadas já estão vinculadas a outra meta.', 'error');
+        return;
       }
 
-      if (id) {
-        goals = goals.map(g => g.id === id ? { id, title, target, current, category, linkedBankId } : g);
-      } else {
-        goals.push({ id: Date.now().toString(), title, target, current, category, linkedBankId });
-      }
+      const goal = { id: id || Date.now().toString(), title, target, current, category, linkedBankIds };
+      if (id) goals = goals.map(g => g.id === id ? goal : g);
+      else goals.push(goal);
 
       closeGoalModal();
       saveState();
-      showToast("Meta financeira salva!");
+      showToast('Meta financeira salva!');
     }
 
     function deleteGoal(id) {
@@ -1993,28 +2103,30 @@
       });
     }
 
-    // MOVIMENTAÇÕES NA META (SOMAR OU DIMINUIR)
+    // MOVIMENTAÇÕES NA META: escolhe em qual das contas vinculadas movimentar.
     function openContributionModal(id) {
       const goal = goals.find(g => g.id === id);
       if (!goal) return;
-
+      const linkedBanks = getGoalLinkedBanks(goal);
       document.getElementById('contribGoalId').value = id;
       document.getElementById('contribAmount').value = '';
       document.getElementById('contribOperation').value = 'add';
+      const selector = document.getElementById('contribBankSelector');
+      const bankSelect = document.getElementById('contribBankSelect');
+      const notice = document.getElementById('contribBankNotice');
 
-      const noticeEl = document.getElementById('contribBankNotice');
-      if (goal.linkedBankId) {
-        const bank = banks.find(b => b.id === goal.linkedBankId);
-        if (bank) {
-          noticeEl.innerText = `Esta meta está sincronizada com "${bank.name}". Ao adicionar ou retirar aqui, o saldo da conta também será atualizado automaticamente!`;
-          noticeEl.classList.remove('hidden');
-        } else {
-          noticeEl.classList.add('hidden');
-        }
+      if (linkedBanks.length) {
+        bankSelect.innerHTML = linkedBanks.map(bank => `<option value="${bank.id}">${bank.name} — ${formatCurrency(bank.balance)}</option>`).join('');
+        selector.classList.remove('hidden');
+        bankSelect.required = true;
+        notice.innerText = 'A movimentação será aplicada somente à conta selecionada. O total da meta será atualizado automaticamente.';
+        notice.classList.remove('hidden');
       } else {
-        noticeEl.classList.add('hidden');
+        selector.classList.add('hidden');
+        bankSelect.required = false;
+        bankSelect.innerHTML = '';
+        notice.classList.add('hidden');
       }
-
       document.getElementById('contributionModal').classList.remove('hidden');
     }
 
@@ -2025,33 +2137,67 @@
       const id = document.getElementById('contribGoalId').value;
       const op = document.getElementById('contribOperation').value;
       const amount = parseFloat(document.getElementById('contribAmount').value);
-
       const goal = goals.find(g => g.id === id);
-      if (!goal) return;
+      if (!goal || !Number.isFinite(amount) || amount <= 0) return;
 
+      const linkedBanks = getGoalLinkedBanks(goal);
       const delta = op === 'add' ? amount : -amount;
-
-      if (goal.linkedBankId) {
-        const bank = banks.find(b => b.id === goal.linkedBankId);
-        if (bank) {
-          if (op === 'sub' && bank.balance < amount) {
-            showToast("Saldo insuficiente na conta vinculada para retirada!", "error");
-            return;
-          }
-          bank.balance += delta;
-          goal.current = bank.balance;
-        }
-      } else {
-        if (op === 'sub' && goal.current < amount) {
-          showToast("O valor de retirada é maior que o guardado na meta!", "error");
+      if (linkedBanks.length) {
+        const bankId = document.getElementById('contribBankSelect').value;
+        const bank = linkedBanks.find(b => String(b.id) === bankId);
+        if (!bank) return;
+        if (op === 'sub' && Number(bank.balance) < amount) {
+          showToast('Saldo insuficiente na conta selecionada para retirada!', 'error');
           return;
         }
-        goal.current = Math.max(0, goal.current + delta);
+        bank.balance = Number(bank.balance) + delta;
+        goal.current = calculateGoalBalance(goal);
+      } else {
+        if (op === 'sub' && Number(goal.current) < amount) {
+          showToast('O valor de retirada é maior que o guardado na meta!', 'error');
+          return;
+        }
+        goal.current = Math.max(0, Number(goal.current) + delta);
       }
 
       closeContributionModal();
       saveState();
       showToast(op === 'add' ? `Aporte de ${formatCurrency(amount)} adicionado à meta!` : `Retirada de ${formatCurrency(amount)} descontada da meta!`);
+    }
+
+
+    // COTAÇÕES: registros de planejamento que nunca movimentam bancos, cartões ou despesas.
+    function openQuoteModal(id = null) {
+      const form = document.getElementById('quoteForm'); form.reset();
+      const q = id ? quotes.find(x=>x.id===id) : null;
+      document.getElementById('quoteId').value = q?.id || '';
+      document.getElementById('quoteDescription').value = q?.description || '';
+      document.getElementById('quoteAmount').value = q?.amount ?? '';
+      document.getElementById('quoteCategory').value = q?.category || 'PC / Tecnologia';
+      document.getElementById('quoteNotes').value = q?.notes || '';
+      document.getElementById('quoteModalTitle').innerText = q ? 'Editar Cotação' : 'Nova Cotação';
+      document.getElementById('quoteModal').classList.remove('hidden');
+    }
+    function closeQuoteModal(){document.getElementById('quoteModal').classList.add('hidden');}
+    function saveQuote(e){
+      e.preventDefault(); const id=document.getElementById('quoteId').value || Date.now().toString();
+      const q={id,description:document.getElementById('quoteDescription').value.trim(),amount:Number(document.getElementById('quoteAmount').value),category:document.getElementById('quoteCategory').value,notes:document.getElementById('quoteNotes').value.trim(),updatedAt:new Date().toISOString()};
+      const i=quotes.findIndex(x=>x.id===id); if(i>=0)quotes[i]=q;else quotes.unshift(q);
+      closeQuoteModal();saveState();showToast('Cotação salva sem alterar seu saldo!');
+    }
+    function deleteQuote(id){openConfirmModal('Excluir Cotação','Deseja excluir este planejamento?',()=>{quotes=quotes.filter(q=>q.id!==id);saveState();showToast('Cotação removida.');});}
+    function renderQuotes(){
+      const grid=document.getElementById('quotesGrid'); if(!grid)return;
+      const total=quotes.reduce((s,q)=>s+Number(q.amount||0),0);
+      document.getElementById('quotesTotal').innerText=formatCurrency(total);
+      document.getElementById('quotesCount').innerText=String(quotes.length);
+      document.getElementById('quotesHighest').innerText=formatCurrency(Math.max(0,...quotes.map(q=>Number(q.amount)||0)));
+      if(!quotes.length){grid.innerHTML='<p class="col-span-full text-center text-xs text-slate-500 py-8">Nenhuma cotação cadastrada. Adicione compras ou projetos que deseja planejar.</p>';return;}
+      grid.innerHTML=quotes.map(q=>`<div class="glass-card p-5 rounded-2xl space-y-3"><div class="flex justify-between gap-2"><div><span class="text-[10px] uppercase font-bold text-indigo-500">${q.category}</span><h3 class="font-bold mt-1">${q.description}</h3></div><div class="flex gap-1"><button onclick="openQuoteModal('${q.id}')" class="p-1 text-slate-400 hover:text-emerald-500"><i data-lucide="edit-3" class="w-4 h-4"></i></button><button onclick="deleteQuote('${q.id}')" class="p-1 text-slate-400 hover:text-rose-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div></div><div class="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400">${formatCurrency(q.amount)}</div>${q.notes?`<p class="text-xs text-slate-500">${q.notes}</p>`:''}<p class="text-[10px] text-emerald-600 dark:text-emerald-400">Planejamento — não descontado do saldo</p></div>`).join('');
+    }
+    function renderDashboardPlanning(monthTransactions){
+      const totalQuotes=quotes.reduce((s,q)=>s+Number(q.amount||0),0);
+      const host=document.getElementById('dashboardPlanningSummary'); if(host)host.innerHTML=`<div class="glass-card p-5 rounded-2xl"><p class="text-xs uppercase font-bold text-slate-500">Cotações planejadas</p><p class="text-2xl font-extrabold mt-2">${formatCurrency(totalQuotes)}</p><p class="text-[11px] text-slate-500 mt-1">${quotes.length} item(ns), fora do saldo bancário</p></div><div class="glass-card p-5 rounded-2xl"><p class="text-xs uppercase font-bold text-slate-500">Orçamento comprometido</p><p class="text-2xl font-extrabold mt-2">${formatCurrency(budgets.reduce((s,b)=>s+Number(b.limit||0),0))}</p><p class="text-[11px] text-slate-500 mt-1">Soma dos limites configurados</p></div>`;
     }
 
     function runAutomations() {
@@ -2081,7 +2227,7 @@
     }
 
     function exportBackup() {
-      const data = { transactions, budgets, goals, cards, banks };
+      const data = { transactions, budgets, goals, cards, banks, quotes };
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -2103,8 +2249,10 @@
             transactions = parsed.transactions;
             budgets = parsed.budgets;
             goals = parsed.goals;
-            if (parsed.cards) cards = parsed.cards;
+            if (parsed.cards) cards = parsed.cards.map(c => ({...c, closingDay:Number(c.closingDay)||20, dueDay:Number(c.dueDay)||5, paidInvoices:Array.isArray(c.paidInvoices)?c.paidInvoices:[]}));
             if (parsed.banks) banks = parsed.banks;
+            if (parsed.quotes) quotes = parsed.quotes;
+            budgets = budgets.map((b,i)=>({...b,id:b.id||`legacy-${i}`,categories:Array.isArray(b.categories)?b.categories:[b.category].filter(Boolean)}));
             saveState();
             showToast("Backup importado com sucesso!");
           }
@@ -2125,6 +2273,8 @@
           goals = JSON.parse(JSON.stringify(initialGoals));
           cards = JSON.parse(JSON.stringify(initialCards));
           banks = JSON.parse(JSON.stringify(initialBanks));
+          quotes = [];
+          cards = cards.map(c=>({...c,closingDay:20,dueDay:5,paidInvoices:[]}));
           saveState();
           showToast("Sistema redefinido para os dados iniciais!");
         }
